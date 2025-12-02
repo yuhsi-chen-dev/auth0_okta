@@ -1,0 +1,160 @@
+<h1>Dashboard</h1>
+<p>Welcome, {{user.name}}!</p>
+
+{{#if isPremium}}
+<div class="card text-white bg-success my-4">
+    <div class="card-header">Premium Feature</div>
+    <div class="card-body">
+        <h5 class="card-title">Welcome, Premium User!</h5>
+        <p class="card-text">You have access to all of our exclusive, premium content.</p>
+    </div>
+</div>
+{{/if}}
+
+<!-- Access Token Section -->
+<div class="card my-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">Access Token</h5>
+    </div>
+    <div class="card-body">
+        {{#if hasAccessToken}}
+            <p class="text-success">Access Token is available (used for API calls)</p>
+            <button class="btn btn-sm btn-outline-secondary" onclick="toggleToken()">Show/Hide Token</button>
+            <pre id="tokenDisplay" style="display: none; margin-top: 10px; background: #f5f5f5; padding: 10px; border-radius: 4px; word-wrap: break-word; white-space: pre-wrap;">{{accessToken}}</pre>
+        {{else}}
+            <p class="text-warning">No Access Token available. Please configure OKTA_AUDIENCE in .env file.</p>
+        {{/if}}
+    </div>
+</div>
+
+<!-- RBAC Permission Testing Section -->
+<div class="card my-4">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0">RBAC Permission Testing</h5>
+    </div>
+    <div class="card-body">
+        <p>Test different API endpoints with permission requirements:</p>
+
+        <div class="row g-2 mb-3">
+            <div class="col-md-4">
+                <button class="btn btn-primary w-100" onclick="testAPI('/api/premium-data')" {{#unless hasAccessToken}}disabled{{/unless}}>
+                    Premium Data<br>
+                    <small>Requires: read:premium-data</small>
+                </button>
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-danger w-100" onclick="testAPI('/api/admin-panel')" {{#unless hasAccessToken}}disabled{{/unless}}>
+                    Admin Panel<br>
+                    <small>Requires: read:admin-panel</small>
+                </button>
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-info w-100" onclick="testAPI('/api/users')" {{#unless hasAccessToken}}disabled{{/unless}}>
+                    Manage Users<br>
+                    <small>Requires: manage:users</small>
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-6">
+                <button class="btn btn-success w-100" onclick="testAPI('/api/public-data')">
+                    Public API<br>
+                    <small>No permission required</small>
+                </button>
+            </div>
+        </div>
+
+        {{#unless hasAccessToken}}
+            <div class="alert alert-warning mt-3">
+                <strong>Note:</strong> Permission testing requires an access token. Please add OKTA_AUDIENCE to your .env file.
+            </div>
+        {{/unless}}
+
+        <!-- API Response Display -->
+        <div id="apiResponse" style="display: none;" class="mt-3">
+            <h6>API Response:</h6>
+            <div id="apiResponseContent" class="p-3 border rounded"></div>
+        </div>
+    </div>
+</div>
+
+<!-- User Profile Section -->
+<div class="card my-4">
+    <div class="card-header">
+        <h5 class="mb-0">👤 User Profile Information</h5>
+    </div>
+    <div class="card-body">
+        <pre>{{{userJson}}}</pre>
+    </div>
+</div>
+
+<a href="/" class="btn btn-secondary">Back to Home</a>
+
+<script>
+    const accessToken = '{{accessToken}}';
+
+    function toggleToken() {
+        const tokenDisplay = document.getElementById('tokenDisplay');
+        tokenDisplay.style.display = tokenDisplay.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function testAPI(endpoint) {
+        const responseDiv = document.getElementById('apiResponse');
+        const contentDiv = document.getElementById('apiResponseContent');
+
+        responseDiv.style.display = 'block';
+        contentDiv.innerHTML = '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>';
+
+        try {
+            const headers = {};
+
+            // Add authorization header if not public endpoint
+            if (endpoint !== '/api/public-data' && accessToken) {
+                headers['Authorization'] = `Bearer ${accessToken}`;
+            }
+
+            const response = await fetch(endpoint, { headers });
+            const data = await response.json();
+
+            if (response.ok) {
+                contentDiv.innerHTML = `
+                    <div class="alert alert-success">
+                        <strong>✅ Success (${response.status})</strong>
+                    </div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } else if (response.status === 401) {
+                contentDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <strong>🔒 Unauthorized (${response.status})</strong>
+                        <p>Invalid or missing access token</p>
+                    </div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } else if (response.status === 403) {
+                contentDiv.innerHTML = `
+                    <div class="alert alert-warning">
+                        <strong>⛔ Forbidden (${response.status})</strong>
+                        <p>You don't have the required permissions</p>
+                    </div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } else {
+                contentDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <strong>❌ Error (${response.status})</strong>
+                    </div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            }
+        } catch (error) {
+            contentDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <strong>❌ Network Error</strong>
+                </div>
+                <pre>${error.message}</pre>
+            `;
+        }
+    }
+</script>

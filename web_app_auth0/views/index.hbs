@@ -1,0 +1,10 @@
+
+<h1>Welcome to the Application</h1>
+<p>This is the home page.</p>
+
+{{#if isAuthenticated}}
+    <p>You are logged in. You can now access the dashboard.</p>
+    <a href="/dashboard" class="btn btn-primary">Go to Dashboard</a>
+{{else}}
+    <p>Please log in to continue.</p>
+{{/if}}
